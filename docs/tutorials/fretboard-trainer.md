@@ -70,6 +70,10 @@ Exercises that play along and show each step on the neck. Pick a routine, set it
 - **Chord changes in one position.** Each chord of your progression as an arpeggio or its scale, without leaving your position, optionally with the chord strummed.
 - **Extended arpeggios.** Stacked thirds past the octave — 7th, 9th, 11th, 13th — on every chord of the key or just the I chord.
 - **Scale sequences.** Your position in thirds, groups of 3 or groups of 4.
+- **Interval trainer.** Two modes.
+  - **Learn:** tap an interval (or **Train** in the table) and it runs three steps, shown as it goes: the two notes **one at a time** (low then high, or high then low), **where to play it** (every place the interval sits under one hand, from the root R on the lowest string's 5th fret), then **together**. The shapes are listed in words ("next string, 2 frets higher"); tap one to show only that shape and hear it. Across the G and B strings a shape moves up a fret. **Play it again** repeats the steps.
+  - **Quiz:** press **Start** to hear two notes and pick the interval (one answer per question). Choose the **Direction** (up, down, together or mixed) and which intervals to be asked (tap them, or **Starter set** / **All**). **Play it again** repeats it, and **Next interval** asks another, never the same twice in a row. Every answer names the interval and gives its song; after a wrong one, **Hear yours** plays the interval you picked from the same note. **Learn the …** switches to Learn on the interval it really was.
+  - Each interval has a well-known tune that starts with it: Star Wars for a 5th going up, The Flintstones for a 5th going down, Hey Jude for a minor 3rd going down. The table at the bottom lists them all.
 - **Circle of fifths.** Your scale in all 12 keys, up in fifths (C G D A…) or down in fourths (C F Bb Eb…), staying in your position. The next key is shown, and can be spoken, two beats ahead.
 - **Chord relay.** Every chord of the key in order, each in the next shape up the neck on one set of strings, then back down. Triads or 7ths, strummed or one note at a time.
 - **Time keeping.** Just the click, for practising your own time.

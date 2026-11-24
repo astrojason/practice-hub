@@ -3553,3 +3553,35 @@ button.tab-player-mixer-name { background: none; border: none; padding: 0; text-
 .fb-quartal-note__off { font-size: 11px; color: var(--orange); }
 .fb-quartal-slider { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .fb-quartal-slider input { width: 100%; max-width: 420px; }
+
+/* Tools: interval trainer */
+.fb-intervals { display: flex; flex-direction: column; gap: 12px; }
+.fb-interval-pick.fb-chip--on { border-color: var(--accent); }
+.fb-interval-score { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.fb-interval-answers { margin-top: 4px; }
+.fb-interval-answer--right { border-color: var(--green); background: var(--green-dim); color: var(--text); }
+.fb-interval-answer--wrong { border-color: var(--red); background: var(--red-dim); color: var(--text); }
+.fb-interval-answer:disabled { cursor: default; opacity: 1; }
+.fb-interval-feedback { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid; }
+.fb-interval-feedback p { margin: 4px 0; }
+.fb-interval-feedback--right { border-color: var(--green); background: var(--green-dim); }
+.fb-interval-feedback--wrong { border-color: var(--red-border); background: var(--red-dim); }
+.fb-interval-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fb-interval-table th { text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.fb-interval-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.fb-interval-ref__row--on td { background: var(--surface-3); }
+.fb-interval-mode { padding: 6px 16px; background: var(--surface-2); color: var(--text-dim); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.fb-interval-mode:hover { color: var(--text); background: var(--surface-3); }
+.fb-interval-mode--on, .fb-interval-mode--on:hover { background: var(--surface-3); border-color: var(--accent); color: var(--text); }
+.fb-interval-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; padding: 0; counter-reset: step; }
+.fb-interval-step { counter-increment: step; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); transition: background 0.15s, border-color 0.15s; }
+.fb-interval-step::before { content: counter(step) ". "; }
+.fb-interval-step--now { border-color: var(--accent); background: var(--accent); color: #fff; }
+.fb-interval-step--done { border-color: var(--green); color: var(--text); }
+.fb-interval-step--done::after { content: " ✓"; color: var(--green); }
+.fb-interval-done { color: var(--green); margin: 6px 0; }
+.fb-interval-song { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-3); }
+.fb-interval-song p { margin: 4px 0; }
+.fb-interval-shape.fb-chip--on { border-color: var(--accent); }
+.fb-interval-pool { margin-top: 8px; align-items: center; }
+.fb-interval-question { margin: 14px 0 4px; font-weight: 600; }
