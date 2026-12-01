@@ -1668,6 +1668,13 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
       return;
     }
     const t = currentTime;
+    // The current region owns its own loop: while the playhead is inside the
+    // loop being played/edited (e.g. after nudging its start back into the
+    // previous region), don't hand control to whatever region lies underneath,
+    // or that region would become current and overwrite the In/Out fields.
+    const ls = parseTimeInput(loopStartInput, dur);
+    const le = parseTimeInput(loopEndInput, dur);
+    if (regionState.activeRegionIdRef.current && ls !== null && le !== null && t >= ls && t < le) return;
     const match = regionState.regionsRef.current.find(r =>
       regionState.selectedIdsRef.current.includes(r.id) && t >= r.start && t < r.end
     );

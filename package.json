@@ -1,6 +1,6 @@
 {
   "name": "practice-hub",
-  "version": "2.81.0",
+  "version": "2.81.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -114,3 +114,99 @@ test("a study material that isn't a local file has no Auto-start setting", async
   await page.locator("#sm-ef-type").selectOption("url");
   await expect(page.locator("#sm-ef-autoplay")).toHaveCount(0);
 });
+
+test("a study material child played in a sequential session keeps its Auto-start choice (sequence starts on open)", async ({ page }) => {
+  const FILE = "/path/to/practice.mp4";
+  const preset = {
+    filePath: FILE, mediaType: "video", playbackSpeed: 1, loopStart: "", loopEnd: "",
+    loopIncreaseBy: "5", loopIncreaseAt: "3", loopIncreaseEnabled: false, loopPlaybackEnabled: false,
+    loopBreakEnabled: false, loopBreakAfter: "8", loopBreakDuration: "3", metronomeBpm: 120,
+    pitchSemitones: 0, pitchCents: 0,
+    regions: [
+      { id: "r-a", name: "Main", start: 0, end: 4, playbackSpeed: 1, speedIncreasePercent: 5, speedIncreaseInterval: 3, increaseEnabled: false },
+      { id: "r-b", name: "Fast", start: 4, end: 8, playbackSpeed: 1, speedIncreasePercent: 5, speedIncreaseInterval: 3, increaseEnabled: false },
+    ],
+    markers: [], sequenceRegionIds: ["r-a", "r-b"], sequenceLoop: false, mutedStems: [], updatedAt: 1,
+  };
+  await page.evaluate(([p, f]) => {
+    localStorage.setItem("practicePlayerPresets", JSON.stringify({ [f as string]: p }));
+    localStorage.setItem("ph:resourceAutoplay", JSON.stringify({ [f as string]: "sequence" }));
+  }, [preset, FILE] as const);
+  const child = {
+    id: 802, name: "Day 26-30", url: FILE, type: "local_file", instrument: null,
+    parent_study_material_id: 801, bpm: null, session_type: "study_material",
+    created_timestamp: 0, updated_timestamp: 0, child_study_materials: [],
+    meta: { user_study_material: null, sessions: [] },
+  };
+  const dashboard = {
+    ...mockDashboard,
+    exercises: [],
+    study_materials: [{
+      id: 801, name: "Legato Course", url: null, type: null, instrument: null,
+      parent_study_material_id: null, bpm: null, session_type: "study_material",
+      created_timestamp: 0, updated_timestamp: 0, child_study_materials: [child],
+      meta: { user_study_material: null, sessions: [] },
+    }, child],
+  };
+  await page.route("**/user/dashboard**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
+  await page.goto("/");
+  await expect(page.locator("h1", { hasText: "Practice Hub" })).toBeVisible();
+  await page.locator(".item-group", { hasText: "Study Materials" }).locator(".item-group-header").click();
+  await page.locator(".item-card", { hasText: "Legato Course" }).first().locator('button[title="Start sequential session"]').click();
+  await page.locator(".modal-resource-link--local").first().click();
+  await expect(page.locator("video")).toBeVisible();
+  await expect(page.locator("#playSequenceBtn")).toContainText("Stop Sequence", { timeout: 10000 });
+  await expect(page.locator("#sequenceStatus")).toContainText("1/2");
+});
+
+test("a study material child started from its parent counts in before a count-in region below 100%", async ({ page }) => {
+  const FILE = "/path/to/practice.mp4";
+  const preset = {
+    filePath: FILE, mediaType: "video", playbackSpeed: 1, loopStart: "", loopEnd: "",
+    loopIncreaseBy: "5", loopIncreaseAt: "3", loopIncreaseEnabled: false, loopPlaybackEnabled: false,
+    loopBreakEnabled: false, loopBreakAfter: "8", loopBreakDuration: "3", metronomeBpm: 120,
+    pitchSemitones: 0, pitchCents: 0,
+    regions: [
+      { id: "r-a", name: "Main", start: 0, end: 4, playbackSpeed: 1, speedIncreasePercent: 5, speedIncreaseInterval: 3, increaseEnabled: false },
+      { id: "r-b", name: "Fast", start: 4, end: 8, playbackSpeed: 0.9, countIn: true, speedIncreasePercent: 5, speedIncreaseInterval: 3, increaseEnabled: false },
+    ],
+    markers: [], sequenceRegionIds: ["r-a", "r-b"], sequenceLoop: false, mutedStems: [], updatedAt: 1,
+  };
+  await page.evaluate(([p, f]) => {
+    localStorage.setItem("practicePlayerPresets", JSON.stringify({ [f as string]: p }));
+    localStorage.setItem("ph:resourceAutoplay", JSON.stringify({ [f as string]: "sequence" }));
+  }, [preset, FILE] as const);
+  const child = {
+    id: 802, name: "Day 26-30", url: FILE, type: "local_file", instrument: null,
+    parent_study_material_id: 801, bpm: null, session_type: "study_material",
+    created_timestamp: 0, updated_timestamp: 0, child_study_materials: [],
+    meta: { user_study_material: null, sessions: [] },
+  };
+  const dashboard = {
+    ...mockDashboard,
+    exercises: [],
+    study_materials: [{
+      id: 801, name: "Legato Course", url: null, type: null, instrument: null,
+      parent_study_material_id: null, bpm: null, session_type: "study_material",
+      created_timestamp: 0, updated_timestamp: 0, child_study_materials: [child],
+      meta: { user_study_material: null, sessions: [] },
+    }, child],
+  };
+  // The parent's full child history, fetched once the dashboard loads.
+  await page.route("**/study-material/801", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard.study_materials[0]) }));
+  await page.route("**/user/dashboard**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
+  await page.goto("/");
+  await expect(page.locator("h1", { hasText: "Practice Hub" })).toBeVisible();
+  await page.locator(".item-group", { hasText: "Study Materials" }).locator(".item-group-header").click();
+  await page.locator(".item-card", { hasText: "Legato Course" }).first().locator('button[title="Start sequential session"]').click();
+  await page.locator(".modal-resource-link--local").first().click();
+  await expect(page.locator("video")).toBeVisible();
+  await expect(page.locator("#playSequenceBtn")).toContainText("Stop Sequence", { timeout: 10000 });
+  await expect(page.locator("#sequenceStatus")).toContainText("1/2");
+  await expect(page.locator("#sequenceStatus")).toContainText("2/2", { timeout: 10000 });
+  await expect(page.locator("#countInIndicator")).toBeVisible();
+  await expect(page.locator("video")).toHaveJSProperty("paused", true);
+  await expect(page.locator("#countInIndicator")).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator("video")).toHaveJSProperty("paused", false);
+  await expect(page.locator(".error-modal")).toHaveCount(0);
+});

@@ -494,3 +494,54 @@ test("Edit all has a button joining a region's end and the next region's start t
   await expect(modal).toHaveCount(0);
   await expect(page.locator(".mp-region-item", { hasText: "Chorus" })).toContainText("0:01.5");
 });
+
+test("nudging a selected region's start back moves it by the nudge, not onto the previous region", async ({ page }) => {
+  await openPlayerAndBuildTwoRegions(page);
+  // Make the regions back to back: Verse 0 → 1.5, Chorus 1.5 → end.
+  await page.locator("#editRegionsBtn").click();
+  const modal = page.locator('[data-testid="regions-modal"]');
+  const rows = modal.locator("[data-regions-modal-row]");
+  await rows.nth(0).locator('[data-field="end"]').fill("0:01.5");
+  await rows.nth(1).locator('[data-field="start"]').fill("0:01.5");
+  await modal.locator("#saveRegionsModalBtn").click();
+  await expect(modal).toHaveCount(0);
+
+  await page.locator(".mp-region-item", { hasText: "Verse" }).locator('input[type="checkbox"]').check();
+  await page.locator(".mp-region-item", { hasText: "Chorus" }).locator('input[type="checkbox"]').check();
+  await page.locator('[data-play-mode="sequence"]').click();
+  await page.locator(".mp-region-item", { hasText: "Chorus" }).click();
+  await expect(page.locator(".mp-region-item.is-active")).toContainText("Chorus");
+
+  const secs = (v: string) => { const [m, s] = v.split(":"); return Number(m) * 60 + Number(s); };
+  const startInput = page.locator("#loopStart");
+  const endInput = page.locator("#loopEnd");
+  const e0 = secs(await endInput.inputValue());
+  await page.locator('[data-loop-nudge="start:-0.1"]').click();
+  await expect.poll(async () => secs(await startInput.inputValue())).toBeCloseTo(1.4, 2);
+  // Give any playhead-follow effect time to run, then check nothing moved.
+  await page.waitForTimeout(300);
+  expect(secs(await startInput.inputValue())).toBeCloseTo(1.4, 2);
+  expect(secs(await endInput.inputValue())).toBeCloseTo(e0, 2);
+  await expect(page.locator(".mp-region-item.is-active")).toContainText("Chorus");
+});
+
+test("a count-in region counts in again each time a looping sequence plays it", async ({ page }) => {
+  await openPlayerAndBuildTwoRegions(page);
+  await page.locator(".mp-region-item", { hasText: "Verse" }).locator('input[type="checkbox"]').check();
+  await page.locator(".mp-region-item", { hasText: "Chorus" }).locator('input[type="checkbox"]').check();
+  await page.locator(".mp-region-item", { hasText: "Verse" }).locator('[data-region-action="count-in"]').click();
+  await page.locator('[data-play-mode="sequence"]').click();
+  await page.locator("#sequenceLoopToggle").check();
+  await page.locator("#playSequenceBtn").click();
+
+  const indicator = page.locator("#countInIndicator");
+  await expect(indicator).toBeVisible();
+  await expect(indicator).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator("#sequenceStatus")).toContainText("2/2", { timeout: 10000 });
+  // Wrapping back to Verse counts in again.
+  await expect(page.locator("#sequenceStatus")).toContainText("1/2", { timeout: 10000 });
+  await expect(indicator).toBeVisible();
+  await expect(indicator).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('button[title="Pause"]')).toBeVisible();
+  await expect(page.locator(".error-modal")).toHaveCount(0);
+});

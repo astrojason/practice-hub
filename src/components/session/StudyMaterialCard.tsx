@@ -7,10 +7,9 @@ import { ItemSessionCard } from "./ItemSessionCard";
 import { StudyMaterialSessionForm } from "./forms/StudyMaterialSessionForm";
 import { StudyMaterialEditForm } from "./forms/StudyMaterialEditForm";
 import { AddChildStudyMaterialForm } from "./forms/AddChildStudyMaterialForm";
-import { inferResourceType } from "./forms/shared/inferResourceType";
 import { ErrorModal } from "../ErrorModal";
 import { toggleUserStudyMaterial } from "../../api/client";
-import { readLocalAutoplay } from "../../lib/localAutoplay";
+import { readLocalAutoplay, studyMaterialResources } from "../../lib/localAutoplay";
 import type { DashboardStudyMaterial, ExerciseSession, Resource, StudyMaterialSession } from "../../api/types";
 
 type UserStudyMaterialMeta = DashboardStudyMaterial["meta"]["user_study_material"];
@@ -105,15 +104,7 @@ function StudyMaterialSingleCard({
   }
 
   const localAutoplay = readLocalAutoplay();
-  const resources: Resource[] = material.url
-    ? [{
-        name: "Open material",
-        url: material.url,
-        type: inferResourceType(material.url, material.type),
-        bpm: material.bpm,
-        autoplay: localAutoplay.value[material.url] ?? null,
-      }]
-    : [];
+  const resources: Resource[] = studyMaterialResources(material, localAutoplay.value);
   const sessions = (material.meta.sessions ?? []) as StudyMaterialSession[];
   // Practicing a sub-item counts as practicing the group — a parent with no
   // sessions of its own shouldn't show stale just because the user always

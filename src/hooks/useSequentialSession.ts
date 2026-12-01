@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { makeItemKey } from "../lib/itemKey";
-import { inferResourceType } from "../components/session/forms/shared/inferResourceType";
 import { sortByName } from "../lib/sortByName";
+import { readLocalAutoplay, studyMaterialResources } from "../lib/localAutoplay";
 import type { DashboardData, DashboardExercise, DashboardStudyMaterial } from "../api/types";
 import type { SequentialChild } from "../components/session/SequentialSessionModal";
 
@@ -131,12 +131,15 @@ export function useSequentialSession({
         onError(`All items in "${sm.name}" are already complete for today.`);
         return;
       }
+      const localAutoplay = readLocalAutoplay();
+      if (localAutoplay.error) {
+        onError(localAutoplay.error);
+        return;
+      }
       children = incompleteChildren.map((child) => ({
         id: child.id,
         name: child.name,
-        resources: child.url
-          ? [{ name: "Open material", url: child.url, type: inferResourceType(child.url, child.type) }]
-          : [],
+        resources: studyMaterialResources(child, localAutoplay.value),
         lastSession: child.meta.sessions?.[0] ?? null,
       }));
     }
