@@ -24,7 +24,7 @@ import {
   type Voicing,
 } from "./theory";
 
-export type Page = "scales" | "arpeggios" | "chords" | "progressions" | "practice" | "speed" | "quiz" | "tools";
+export type Page = "scales" | "arpeggios" | "chords" | "progressions" | "practice" | "speed" | "quiz" | "rhythm" | "tools";
 
 export interface ViewInput {
   page: Page;
@@ -53,7 +53,7 @@ export interface ViewInput {
   blendScale: number;
   blendRoot: number;
   /** On the Practice page, the step being shown (selected or playing). */
-  practiceStep?: { root: number; tones: Tone[]; show: FretNote[] };
+  practiceStep?: { root: number; tones: Tone[]; show: FretNote[]; targets?: FretNote[]; nextTargets?: FretNote[] };
   /** The quiz question's notes, with the text to show in each (empty until revealed). */
   quizNotes?: { notes: FretNote[]; text: string[] };
   /** "Find the note": the neck is clickable, and after the answer the right spots are shown. */
@@ -288,6 +288,23 @@ export function computeView(i: ViewInput): ViewModel {
       }
       m.chordtone = true;
       m.badge = role.label === "1" ? "R" : role.label;
+    }
+  }
+
+  // Improvising over changes: the notes to aim for are ringed and the rest fade back; the
+  // next chord's targets are marked so you can see them coming.
+  if ((i.page === "practice" || i.page === "speed") && i.practiceStep?.targets) {
+    const tset = new Set(i.practiceStep.targets.map(([s, f]) => `${s}:${f}`));
+    const nset = new Set((i.practiceStep.nextTargets ?? []).map(([s, f]) => `${s}:${f}`));
+    for (const m of marks) {
+      if (!m.inPosition) continue;
+      const key = `${m.string}:${m.fret}`;
+      if (tset.has(key)) {
+        m.chordtone = true;
+        m.big = true;
+        m.badge = m.label === "1" ? "R" : m.label;
+      } else if (nset.has(key)) m.side = "next";
+      else m.dimmed = true;
     }
   }
 

@@ -17,6 +17,7 @@ import { PracticePanel } from "./PracticePanel";
 import { SpeedPanel, type SpeedRun } from "./SpeedPanel";
 import { ProgressionPanel } from "./ProgressionPanel";
 import { TheoryTools } from "./tools/TheoryTools";
+import { RhythmPage } from "./rhythm/RhythmPage";
 import { useSoundFont } from "./useSoundFont";
 import { engine } from "../../lib/fretboard/audio";
 import { buildChordSequence, buildSequence, orderSteps, type Step } from "../../lib/fretboard/playback";
@@ -61,6 +62,7 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "practice", label: "Practice" },
   { id: "speed", label: "Speed" },
   { id: "quiz", label: "Quiz" },
+  { id: "rhythm", label: "Rhythm" },
   { id: "tools", label: "Tools" },
 ];
 
@@ -359,6 +361,17 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
       return;
     }
     logTrainerActivity(`Theory Training — Tools: ${detail}`);
+  }
+
+  // The Rhythm page's sounds, the same way.
+  function hearRhythm(action: () => void, detail: string) {
+    try {
+      action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    logTrainerActivity(`Theory Training — Rhythm: ${detail}`);
   }
 
   // A tool's result opened on the Chords or Scales page (like opening a chord from "Chords in this key").
@@ -716,8 +729,9 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
         onHelp();
         return;
       }
-      // The Tools tab has no playback, positions or focus mode for these keys to drive.
-      if (page === "tools") return;
+      // The Tools and Rhythm tabs have no playback, positions or focus mode for these keys to drive
+      // (on Rhythm, Space is for tapping).
+      if (page === "tools" || page === "rhythm") return;
       if (page === "quiz") {
         if (e.type !== "keydown" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         if (quiz.running && quiz.question) {
@@ -924,7 +938,7 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
         <button className="btn-ghost" onClick={onHelp} title="Every feature and how to use it (F1)">
           Help
         </button>
-        {page !== "tools" && (
+        {page !== "tools" && page !== "rhythm" && (
           <button className="btn-secondary fb-focus-btn" onClick={() => setFocus(true)} title="Hide everything but the neck and play controls (F)">
             Focus
           </button>
@@ -942,7 +956,9 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
       </div>
       )}
 
-      {page === "tools" ? (
+      {page === "rhythm" ? (
+        <RhythmPage tuning={tuning} hear={hearRhythm} onError={setError} />
+      ) : page === "tools" ? (
         <TheoryTools
           tuning={tuning}
           scheme={settings.scheme}
@@ -1344,7 +1360,7 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
       </div>
       )}
 
-      {page !== "tools" && <PlayBar
+      {page !== "tools" && page !== "rhythm" && <PlayBar
         page={page}
         settings={settings}
         update={update}

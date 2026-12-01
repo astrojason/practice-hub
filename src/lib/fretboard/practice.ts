@@ -25,7 +25,10 @@ import {
   type Tone,
 } from "./theory";
 
-export type Routine = "ladder" | "caged" | "changes" | "extended" | "sequences" | "circle" | "relay" | "metronome";
+export type Routine = "ladder" | "caged" | "changes" | "extended" | "sequences" | "circle" | "relay" | "metronome" | "targets" | "callresponse" | "limits";
+
+/** The routines where you improvise over the progression and the app backs you. */
+export const IMPROV_ROUTINES: Routine[] = ["targets", "callresponse", "limits"];
 
 export const ROUTINES: { id: Routine; name: string; help: string }[] = [
   { id: "ladder", name: "Position ladder", help: "Every position of the scale in turn, low to high: up one, down the next." },
@@ -36,6 +39,26 @@ export const ROUTINES: { id: Routine; name: string; help: string }[] = [
   { id: "circle", name: "Circle of fifths", help: "The scale in all 12 keys around the circle of fifths (C G D A…) or fourths (C F Bb Eb…), without moving your hand." },
   { id: "relay", name: "Chord relay", help: "Every chord of the key in order, each in the next shape up the neck on one set of strings, then back down." },
   { id: "metronome", name: "Time keeping", help: "Just the click — set it to drop beats and keep the time yourself." },
+  { id: "targets", name: "Improvise: target notes", help: "Improvise over the progression, but land on a chosen chord tone (say the 3rd) of each chord as it arrives. The targets are ringed on the neck; the next chord's are marked so you can aim for them." },
+  { id: "callresponse", name: "Improvise: call and response", help: "The app plays a short phrase from the scale over each chord, then leaves the same space for your answer. Echo it, or answer it with a phrase of your own." },
+  { id: "limits", name: "Improvise with limits", help: "Improvise over the progression with only a few notes, one string, or a single note. Limits force you to make music from rhythm, phrasing and repetition instead of running scales." },
+];
+
+export type ImprovTarget = "1" | "3" | "5" | "7" | "guide";
+export const IMPROV_TARGETS: { id: ImprovTarget; name: string; word: string; labels: string[] }[] = [
+  { id: "1", name: "The root", word: "root", labels: ["1"] },
+  { id: "3", name: "The 3rd", word: "3rd", labels: ["3", "b3"] },
+  { id: "5", name: "The 5th", word: "5th", labels: ["5", "b5", "#5"] },
+  { id: "7", name: "The 7th", word: "7th", labels: ["7", "b7", "bb7"] },
+  { id: "guide", name: "3rds and 7ths (guide tones)", word: "3rd or 7th", labels: ["3", "b3", "7", "b7", "bb7"] },
+];
+
+export type ImprovLimit = "three" | "onestring" | "twostrings" | "onenote";
+export const IMPROV_LIMITS: { id: ImprovLimit; name: string }[] = [
+  { id: "three", name: "3 notes" },
+  { id: "onestring", name: "One string" },
+  { id: "twostrings", name: "The top two strings" },
+  { id: "onenote", name: "One note (rhythm only)" },
 ];
 
 export type LadderStyle = "alternate" | "updown";
@@ -97,6 +120,12 @@ export interface PracticeSettings {
   speedStep: number;
   speedEvery: number;
   speedMax: number;
+  /** Improvise: target notes — which chord tone to land on. */
+  improvTarget: ImprovTarget;
+  /** Improvise with limits — which limit. */
+  improvLimit: ImprovLimit;
+  /** Call and response: changes the phrases. */
+  improvSeed: number;
 }
 
 export const DEFAULT_PRACTICE: PracticeSettings = {
@@ -123,6 +152,9 @@ export const DEFAULT_PRACTICE: PracticeSettings = {
   speedStep: 5,
   speedEvery: 2,
   speedMax: 140,
+  improvTarget: "3",
+  improvLimit: "three",
+  improvSeed: 1,
 };
 
 /** One step of a routine: what the neck shows and what gets played. */
@@ -139,6 +171,10 @@ export interface PracticeStep {
   notes: FretNote[];
   /** Length in beats. */
   beats: number;
+  /** Notes to aim for (marked on the neck), when improvising over chord changes. */
+  targets?: FretNote[];
+  /** The next step's targets, marked so you can see them coming. */
+  nextTargets?: FretNote[];
 }
 
 export interface Plan {
@@ -532,6 +568,78 @@ export function buildPlan(
       }
       break;
     }
+    case "targets":
+    case "callresponse":
+    case "limits": {
+      if (prog.length === 0) {
+        message = "The progression is empty — pick or build one in the Progressions tab.";
+        break;
+      }
+      const [lo, hi] = chosen ? window(chosen) : [0, 4];
+      const keyLine = byPitch(tun, followPosition(tun, root, scale.tones, false, lo, hi));
+      const names = (notes: FretNote[]) => [...new Set(notes.map(([s, f]) => mod(tun[s] + f, 12)))].map(plainName).join(" ");
+      if (set.routine === "targets") {
+        const target = IMPROV_TARGETS.find((t) => t.id === set.improvTarget) ?? IMPROV_TARGETS[1];
+        const per = prog.map((item) => {
+          const cs = chordScale(scale, mod(item.root - root, 12), CHORDS[item.chord]);
+          const show = followPosition(tun, item.root, cs.tones, false, lo, hi);
+          const targets = show.filter(([s, f]) => target.labels.includes(toneFor(cs.tones, item.root, tun[s] + f)?.label ?? ""));
+          return { item, tones: cs.tones, show, targets };
+        });
+        per.forEach(({ item, tones, show, targets }, i) => {
+          steps.push({
+            title: `${item.name}: land on the ${target.word} (${names(targets) || "none here"})`,
+            root: item.root, tones, show, chord: set.backing ? item.voicing : null, notes: [], beats: item.beats,
+            targets, nextTargets: per[(i + 1) % per.length].targets,
+          });
+        });
+      } else if (set.routine === "callresponse") {
+        prog.forEach((item, i) => {
+          const cs = chordScale(scale, mod(item.root - root, 12), CHORDS[item.chord]);
+          const show = followPosition(tun, item.root, cs.tones, false, lo, hi);
+          const line = byPitch(tun, show);
+          const phrase = makePhrase(line, cs.tones, item.root, tun, Math.min(8, Math.max(3, item.beats * pb - 2)), set.improvSeed * 7919 + i * 104729);
+          const base = { root: item.root, tones: cs.tones, show, chord: set.backing ? item.voicing : null, beats: item.beats };
+          steps.push({ ...base, title: `Call: ${item.name} — listen`, notes: phrase });
+          steps.push({ ...base, title: `Your answer: ${item.name} — play something back`, notes: [] });
+        });
+      } else {
+        let show: FretNote[] = [];
+        let what = "";
+        switch (set.improvLimit) {
+          case "three": {
+            const at = Math.max(0, Math.floor(keyLine.length / 2) - 1);
+            show = keyLine.slice(at, at + 3);
+            what = `only 3 notes (${names(show)})`;
+            break;
+          }
+          case "onestring": {
+            const s = tun.length >= 4 ? tun.length - 3 : 0;
+            for (let f = 0; f <= 12; f++) if (toneFor(scale.tones, root, tun[s] + f)) show.push([s, f]);
+            what = `one string only (the ${plainName(tun[s])} string)`;
+            break;
+          }
+          case "twostrings": {
+            const top = [tun.length - 2, tun.length - 1];
+            show = keyLine.filter(([s]) => top.includes(s));
+            what = "the top two strings only";
+            break;
+          }
+          case "onenote": {
+            const roots = keyLine.filter(([s, f]) => mod(tun[s] + f - root, 12) === 0);
+            const mid = (tun.length - 1) / 2;
+            const spot = [...roots].sort((a, b) => Math.abs(a[0] - mid) - Math.abs(b[0] - mid))[0] ?? keyLine[0];
+            show = spot ? [spot] : [];
+            what = `one note only (${names(show)}): make it all rhythm`;
+            break;
+          }
+        }
+        for (const item of prog) {
+          steps.push({ title: `${item.name}: ${what}`, root, tones: scale.tones, show, chord: set.backing ? item.voicing : null, notes: [], beats: item.beats });
+        }
+      }
+      break;
+    }
     case "metronome": {
       steps.push({ title: `${set.metronomeBars} bars of time keeping`, root, tones: scale.tones, show: chosen?.notes ?? [], chord: null, notes: [], beats: set.metronomeBars * 4 });
       break;
@@ -539,6 +647,43 @@ export function buildPlan(
   }
   if (steps.length === 0 && message === null) message = "Nothing to practise with these settings.";
   return { steps, message };
+}
+
+/**
+ * A short phrase for call and response: it starts on a chord tone near the middle of the
+ * position and moves by step or skip (never repeating a note straight away). Seeded, so the
+ * same settings give the same phrases.
+ */
+function makePhrase(line: FretNote[], tones: Tone[], croot: number, tun: number[], length: number, seed: number): FretNote[] {
+  if (line.length === 0) return [];
+  let rng = (seed | 1) >>> 0;
+  const next = () => {
+    rng ^= rng << 13;
+    rng >>>= 0;
+    rng ^= rng >>> 7;
+    rng ^= rng << 17;
+    rng >>>= 0;
+    return rng;
+  };
+  const chordTone = (n: FretNote) => ["1", "3", "b3", "5"].includes(toneFor(tones, croot, tun[n[0]] + n[1])?.label ?? "");
+  const mid = Math.floor(line.length / 2);
+  let at = line.findIndex((n, i) => i >= mid - 2 && chordTone(n));
+  if (at < 0) at = mid;
+  const out: FretNote[] = [line[at]];
+  while (out.length < length) {
+    const moves = [-2, -1, 1, 2];
+    let step = moves[next() % moves.length];
+    if (at + step < 0 || at + step >= line.length) step = -step;
+    at = Math.max(0, Math.min(line.length - 1, at + step));
+    out.push(line[at]);
+  }
+  // End on a chord tone when one is a step away, so the phrase sounds finished.
+  const last = line.indexOf(out[out.length - 1]);
+  if (!chordTone(out[out.length - 1])) {
+    const near = [last - 1, last + 1].find((i) => i >= 0 && i < line.length && chordTone(line[i]));
+    if (near !== undefined) out[out.length - 1] = line[near];
+  }
+  return out;
 }
 
 /** A plan of one run: the given notes up and back down, as one step. */
@@ -578,8 +723,11 @@ export function practiceEvents(plan: Plan, set: PracticeSettings, perBeat: numbe
       ev.push({ time: Math.max(t0 - 2 * beat, 0), kind: { type: "marker", code: `a:${i}` } });
     }
     if (st.chord) {
-      const soft = set.routine === "changes";
-      st.chord.forEach(([s, f], k) => ev.push(note(s, f, t0 + k * 0.02, soft ? 0.45 : 0.8)));
+      // Improvising: the chord is strummed softly every two beats to play over.
+      const improv = IMPROV_ROUTINES.includes(set.routine);
+      const soft = set.routine === "changes" || improv;
+      const every = improv ? 2 : Math.max(1, st.beats);
+      for (let b = 0; b < st.beats; b += every) st.chord.forEach(([s, f], k) => ev.push(note(s, f, t0 + b * beat + k * 0.02, soft ? (improv ? 0.4 : 0.45) : 0.8)));
     }
     let beats = st.beats;
     if (set.burst > 1 && set.burstMix && st.notes.length > 0) {

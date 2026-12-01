@@ -468,7 +468,19 @@ class Engine {
     return this.seq !== null;
   }
 
-  play(opts: SeqOptions): void {
+  /** The audio clock, in seconds: the clock sequences are scheduled on. */
+  now(): number {
+    return this.ensure().currentTime;
+  }
+
+  /** How long after its scheduled time a sound reaches the speakers, in seconds. */
+  latency(): number {
+    const ctx = this.ensure();
+    return (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+  }
+
+  /** Play a sequence; returns when (on the audio clock) its time 0 is. */
+  play(opts: SeqOptions): number {
     this.stop(false);
     const ctx = this.ensure();
     if (this.useSoundFont()) this.selectPreset();
@@ -483,6 +495,7 @@ class Engine {
     };
     this.raf = requestAnimationFrame(frame);
     this.tick();
+    return this.cursor.start;
   }
 
   private tick() {

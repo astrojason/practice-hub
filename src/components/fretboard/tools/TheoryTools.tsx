@@ -4,6 +4,8 @@ import { ScaleFinder } from "./ScaleFinder";
 import { CircleOfFifths } from "./CircleOfFifths";
 import { QuartalChords } from "./QuartalChords";
 import { IntervalTrainer } from "./IntervalTrainer";
+import { Triads } from "./Triads";
+import { Fingerpicking } from "./Fingerpicking";
 
 /** What every tool gets from Theory Training. */
 export interface ToolProps {
@@ -20,12 +22,14 @@ export interface ToolProps {
   onOpenScale: (root: number, scaleIdx: number) => void;
 }
 
-type ToolId = "chord" | "scale" | "intervals" | "circle" | "quartal";
+type ToolId = "chord" | "scale" | "intervals" | "triads" | "fingerpick" | "circle" | "quartal";
 
 const TOOLS: { id: ToolId; label: string; blurb: string }[] = [
   { id: "chord", label: "Chord identifier", blurb: "Tap the notes you hold, get the chord's name" },
   { id: "scale", label: "Scale identifier", blurb: "Pick notes or type a song's chords, find the scale" },
   { id: "intervals", label: "Interval trainer", blurb: "Learn each interval by ear and on the neck, with a song for each, then quiz yourself" },
+  { id: "triads", label: "Triads", blurb: "Every triad shape on each set of three strings, by inversion" },
+  { id: "fingerpick", label: "Fingerpicking", blurb: "Common fingerpicking patterns, as tab, over a progression" },
   { id: "circle", label: "Circle of fifths", blurb: "Every key, its signature, modes and chords" },
   { id: "quartal", label: "Quartal chords", blurb: "Stack 4ths instead of 3rds" },
 ];
@@ -43,10 +47,12 @@ export function TheoryTools(props: ToolProps & { instrumentPicker: ReactNode }) 
         ))}
       </div>
       <p className="fb-dim fb-tools__blurb">{TOOLS.find((t) => t.id === tool)?.blurb}</p>
-      {(tool === "chord" || tool === "scale" || tool === "intervals" || tool === "quartal") && instrumentPicker}
+      {(tool !== "circle") && instrumentPicker}
       {tool === "chord" && <ChordFinder {...rest} />}
       {tool === "scale" && <ScaleFinder {...rest} />}
       {tool === "intervals" && <IntervalTrainer {...rest} />}
+      {tool === "triads" && <Triads {...rest} />}
+      {tool === "fingerpick" && <Fingerpicking {...rest} />}
       {tool === "circle" && <CircleOfFifths {...rest} />}
       {tool === "quartal" && <QuartalChords {...rest} />}
     </div>

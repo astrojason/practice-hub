@@ -2,11 +2,16 @@ import { PositiveIntInput } from "../player/PositiveIntInput";
 import {
   CLICK_CHOICES,
   EXTENSIONS,
+  IMPROV_LIMITS,
+  IMPROV_ROUTINES,
+  IMPROV_TARGETS,
   ROUTINES,
   SEQ_PATTERNS,
   relayStringSets,
   type Clicks,
   type Extension,
+  type ImprovLimit,
+  type ImprovTarget,
   type Plan,
   type PracticeSettings,
   type Routine,
@@ -134,6 +139,36 @@ export function PracticePanel({ set, onChange, plan, selected, playingStep, onSt
               <input type="checkbox" checked={set.relayBroken} onChange={(e) => onChange({ relayBroken: e.target.checked })} /> One note at a time
             </label>
           </>
+        )}
+        {set.routine === "targets" && (
+          <label>
+            Target
+            <select aria-label="Target" value={set.improvTarget} onChange={(e) => onChange({ improvTarget: e.target.value as ImprovTarget })}>
+              {IMPROV_TARGETS.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {set.routine === "limits" && (
+          <label>
+            Limit
+            <select aria-label="Limit" value={set.improvLimit} onChange={(e) => onChange({ improvLimit: e.target.value as ImprovLimit })}>
+              {IMPROV_LIMITS.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {set.routine === "callresponse" && (
+          <button className="btn-secondary" onClick={() => onChange({ improvSeed: set.improvSeed + 1 })} title="Make up different phrases for every chord">
+            New phrases
+          </button>
+        )}
+        {IMPROV_ROUTINES.includes(set.routine) && (
+          <label className="fb-playbar__check">
+            <input type="checkbox" checked={set.backing} onChange={(e) => onChange({ backing: e.target.checked })} /> Strum the chords
+          </label>
         )}
         {set.routine === "metronome" && (
           <label>

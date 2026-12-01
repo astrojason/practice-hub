@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("every routine is offered, with a one-line description", async ({ page }) => {
-  expect(await page.locator('select[aria-label="Routine"] option').count()).toBe(8);
+  expect(await page.locator('select[aria-label="Routine"] option').count()).toBe(11);
   await expect(page.locator(".fb-routine-help")).toContainText("Every position of the scale");
   expect(await chips(page).count()).toBeGreaterThan(7);
 });
