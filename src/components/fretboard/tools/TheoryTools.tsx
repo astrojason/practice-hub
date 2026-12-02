@@ -4,6 +4,7 @@ import { ScaleFinder } from "./ScaleFinder";
 import { CircleOfFifths } from "./CircleOfFifths";
 import { QuartalChords } from "./QuartalChords";
 import { IntervalTrainer } from "./IntervalTrainer";
+import { EarTraining } from "./EarTraining";
 import { Triads } from "./Triads";
 import { Fingerpicking } from "./Fingerpicking";
 
@@ -22,12 +23,13 @@ export interface ToolProps {
   onOpenScale: (root: number, scaleIdx: number) => void;
 }
 
-type ToolId = "chord" | "scale" | "intervals" | "triads" | "fingerpick" | "circle" | "quartal";
+type ToolId = "chord" | "scale" | "intervals" | "ear" | "triads" | "fingerpick" | "circle" | "quartal";
 
 const TOOLS: { id: ToolId; label: string; blurb: string }[] = [
   { id: "chord", label: "Chord identifier", blurb: "Tap the notes you hold, get the chord's name" },
   { id: "scale", label: "Scale identifier", blurb: "Pick notes or type a song's chords, find the scale" },
   { id: "intervals", label: "Interval trainer", blurb: "Learn each interval by ear and on the neck, with a song for each, then quiz yourself" },
+  { id: "ear", label: "Ear training", blurb: "Hear a scale or mode, a chord progression or a melody, then name it or play it back" },
   { id: "triads", label: "Triads", blurb: "Every triad shape on each set of three strings, by inversion" },
   { id: "fingerpick", label: "Fingerpicking", blurb: "Common fingerpicking patterns, as tab, over a progression" },
   { id: "circle", label: "Circle of fifths", blurb: "Every key, its signature, modes and chords" },
@@ -51,6 +53,7 @@ export function TheoryTools(props: ToolProps & { instrumentPicker: ReactNode }) 
       {tool === "chord" && <ChordFinder {...rest} />}
       {tool === "scale" && <ScaleFinder {...rest} />}
       {tool === "intervals" && <IntervalTrainer {...rest} />}
+      {tool === "ear" && <EarTraining {...rest} />}
       {tool === "triads" && <Triads {...rest} />}
       {tool === "fingerpick" && <Fingerpicking {...rest} />}
       {tool === "circle" && <CircleOfFifths {...rest} />}

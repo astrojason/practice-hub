@@ -3670,3 +3670,15 @@ button.tab-player-mixer-name { background: none; border: none; padding: 0; text-
 .fb-tap, .fb-read, .fb-subdiv, .fb-strumming, .fb-rhythm-learn { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .fb-tap > .fb-rhythm-notation { align-self: flex-start; }
 .fb-tap-pad { align-self: flex-start; }
+.fb-ear { display: flex; flex-direction: column; gap: 12px; }
+.fb-ear-pool-pick.fb-chip--on { border-color: var(--accent); }
+.fb-ear-answers { margin-top: 4px; }
+.fb-ear-answer--right, .fb-ear .fb-interval-answer--right { border-color: var(--green); background: var(--green-dim); color: var(--text); }
+.fb-ear .fb-interval-answer--wrong { border-color: var(--red); background: var(--red-dim); color: var(--text); }
+.fb-ear-answer:disabled { cursor: default; opacity: 1; }
+.fb-ear-picked { margin: 6px 0; }
+.fb-ear-picked-note { min-width: 38px; text-align: center; }
+.fb-ear-picked--empty { color: var(--text-dim); border-style: dashed; }
+.fb-ear-picked--right { border-color: var(--green); background: var(--green-dim); color: var(--text); }
+.fb-ear-picked--wrong { border-color: var(--red); background: var(--red-dim); color: var(--text); }
+.fb-ear-answer-notes { margin: 8px 0 0; color: var(--text-dim); }
