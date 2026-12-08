@@ -463,7 +463,7 @@ function GpMatchRow({
 
   return (
     <>
-      <tr className={match.is_newer_version ? "gp-row-updated" : ""}>
+      <tr className={`odd:bg-gray-500/10 hover:bg-gray-500/20 transition-colors ${match.is_newer_version ? "gp-row-updated" : ""}`}>
         <td className="gp-expand-cell">
           {(match.difficulty_vector || match.rhythm || match.lead) && (
             <button
@@ -580,7 +580,7 @@ function GpUnmatchedRow({
   onOpen: () => void;
 }) {
   return (
-    <tr className="gp-row-unmatched">
+    <tr className="gp-row-unmatched odd:bg-gray-500/10 hover:bg-gray-500/20 transition-colors">
       <td className="gp-file-cell">
         <button className="gp-filename-link" onClick={onOpen}>
           {entry.file.filename}
