@@ -1,3 +1,5 @@
+import { startTrainerSession } from "../../../lib/trainerSession";
+import { useAutoAdvance } from "../practiceClock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Neck, type NeckMark } from "../Neck";
 import { engine } from "../../../lib/fretboard/audio";
@@ -63,6 +65,7 @@ export function IntervalTrainer({ tuning, scheme, highOnTop, dim, hear }: ToolPr
   const running = step >= 0 && step < 3;
 
   function learn(semis: number, dir: "up" | "down" = learnDir) {
+    startTrainerSession();
     clearTimers();
     setMode("learn");
     setSel(semis);
@@ -119,6 +122,7 @@ export function IntervalTrainer({ tuning, scheme, highOnTop, dim, hear }: ToolPr
   }
 
   function ask() {
+    startTrainerSession();
     const next = makeIntervalQuestion(pool, dirChoice, Math.random, q ?? undefined);
     setQ(next);
     setPicked(null);
@@ -152,6 +156,7 @@ export function IntervalTrainer({ tuning, scheme, highOnTop, dim, hear }: ToolPr
   const answered = q !== null && picked !== null;
   const right = answered && picked === q.semis;
   const canAsk = pool.length >= 2;
+  useAutoAdvance(mode === "quiz" && answered && playing === null, ask);
 
   return (
     <div className="fb-tool fb-intervals">

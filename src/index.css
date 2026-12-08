@@ -3682,3 +3682,9 @@ button.tab-player-mixer-name { background: none; border: none; padding: 0; text-
 .fb-ear-picked--right { border-color: var(--green); background: var(--green-dim); color: var(--text); }
 .fb-ear-picked--wrong { border-color: var(--red); background: var(--red-dim); color: var(--text); }
 .fb-ear-answer-notes { margin: 8px 0 0; color: var(--text-dim); }
+
+/* ─── Theory Training: practice timer ─── */
+.fb-practice-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.fb-practice-bar__time { font-variant-numeric: tabular-nums; min-width: 6em; }
+.fb-practice-bar label { display: flex; align-items: center; gap: 6px; }
+.fb-toast { position: fixed; right: 20px; bottom: 20px; z-index: 9999; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: var(--r); font-size: 13px; background: var(--surface-3); color: var(--text); border: 1px solid var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); animation: toast-in 0.18s ease; }

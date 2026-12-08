@@ -1,3 +1,5 @@
+import { startTrainerSession } from "../../../lib/trainerSession";
+import { useAutoAdvance, useOnPracticeEnd } from "../practiceClock";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RhythmNotation } from "./RhythmNotation";
 import { engine, type SeqEvent } from "../../../lib/fretboard/audio";
@@ -208,6 +210,7 @@ function TapBack({ beat, bpm, level, hear, onError, progress, setProgress }: Par
   }, []);
 
   function start(figs: RhythmFigure[]) {
+    startTrainerSession();
     const total = figs.reduce((s, f) => s + f.beats, 0);
     const listenLen = 4 * beat + total * beat;
     const turnFrom = listenLen + 4 * beat;
@@ -263,6 +266,8 @@ function TapBack({ beat, bpm, level, hear, onError, progress, setProgress }: Par
   }
 
   const busy = phase === "listen" || phase === "turn";
+  useAutoAdvance(phase === "done", () => start(makeRhythm(level, bars)), 5000);
+  useOnPracticeEnd(() => { if (busy) stop(); });
   const best = progress[level];
 
   return (
@@ -366,6 +371,7 @@ function ReadIt({ beat, bpm, level, hear }: PartProps) {
   }
 
   function next() {
+    startTrainerSession();
     const opts: RhythmFigure[][] = [];
     for (let i = 0; i < 300 && opts.length < 4; i++) {
       const r = makeRhythm(level, 1);
@@ -385,6 +391,8 @@ function ReadIt({ beat, bpm, level, hear }: PartProps) {
   }
 
   const answered = chosen !== null;
+  useAutoAdvance(answered && !playing, next);
+  useOnPracticeEnd(() => setPlaying(false));
   return (
     <div className="fb-read">
       <div className="fretboard-controls">
@@ -431,6 +439,7 @@ function Subdivisions({ beat, bpm, hear }: PartProps) {
   }, [planId, steps]);
 
   function start() {
+    startTrainerSession();
     const p = SUBDIV_PLANS.find((x) => x.id === planId)!;
     const list = p.steps.length ? p.steps : randomSubdivisions(8);
     setSteps(list);
@@ -460,6 +469,8 @@ function Subdivisions({ beat, bpm, hear }: PartProps) {
     setPlaying(false);
     setNow(null);
   }
+
+  useOnPracticeEnd(stop);
 
   const cur = now !== null ? SUBDIVISIONS.find((s) => s.id === shownSteps[now]) : null;
   const nxt = now !== null ? SUBDIVISIONS.find((s) => s.id === shownSteps[(now + 1) % shownSteps.length]) : null;
@@ -532,8 +543,11 @@ function Strumming({ beat, bpm, hear, tuning }: PartProps & { tuning: number[] }
     setNow(null);
   }
 
+  useOnPracticeEnd(stop);
+
   function play() {
     if (!voicing) return;
+    startTrainerSession();
     const notes = voicingNotes(voicing);
     const beatsPerBar = p.meter === "3/4" ? 3 : 4;
     const from = 4 * beat;

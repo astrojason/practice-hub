@@ -1,3 +1,5 @@
+import { startTrainerSession } from "../../../lib/trainerSession";
+import { useOnPracticeEnd } from "../practiceClock";
 import { useEffect, useMemo, useState } from "react";
 import { ChordBox } from "../ChordBox";
 import { engine, type SeqEvent } from "../../../lib/fretboard/audio";
@@ -37,12 +39,15 @@ export function Fingerpicking({ tuning, scheme, highOnTop, hear }: ToolProps) {
     setSlotAt(null);
   }
 
+  useOnPracticeEnd(stop);
+
   function change(fn: () => void) {
     if (playing) stop();
     fn();
   }
 
   function play() {
+    startTrainerSession();
     const beat = 60 / bpm;
     const step = beat / pattern.perBeat;
     const barLen = pattern.slots * step;

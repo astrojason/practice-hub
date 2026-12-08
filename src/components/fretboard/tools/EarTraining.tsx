@@ -1,3 +1,5 @@
+import { startTrainerSession } from "../../../lib/trainerSession";
+import { useAutoAdvance } from "../practiceClock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Neck, type NeckMark } from "../Neck";
 import { engine } from "../../../lib/fretboard/audio";
@@ -85,6 +87,7 @@ function ScaleEar({ hear }: ToolProps) {
   const [score, setScore] = useState({ right: 0, asked: 0, streak: 0 });
 
   const ask = () => {
+    startTrainerSession();
     const next = makeScaleQuestion(pool, Math.random, q ?? undefined);
     setQ(next);
     setPicked(null);
@@ -103,6 +106,7 @@ function ScaleEar({ hear }: ToolProps) {
 
   const answered = q !== null && picked !== null;
   const right = answered && picked === q.scale;
+  useAutoAdvance(answered && playing === null, ask);
   return (
     <section className="fretboard-about fb-ear-scales">
       <h3>Name the scale or mode</h3>
@@ -154,6 +158,7 @@ function ProgressionEar({ hear }: ToolProps) {
   const [score, setScore] = useState({ right: 0, asked: 0, streak: 0 });
 
   const ask = () => {
+    startTrainerSession();
     const next = makeProgressionQuestion(pool, Math.random, q ?? undefined);
     setQ(next);
     setPicked(null);
@@ -172,6 +177,7 @@ function ProgressionEar({ hear }: ToolProps) {
 
   const answered = q !== null && picked !== null;
   const right = answered && picked === q.name;
+  useAutoAdvance(answered && playing === null, ask);
   return (
     <section className="fretboard-about fb-ear-progressions">
       <h3>Name the chord progression</h3>
@@ -229,6 +235,7 @@ function MelodyEar({ tuning, scheme, highOnTop, dim, hear }: ToolProps) {
   const result = q && done ? checkMelody(q, picked) : null;
 
   const ask = () => {
+    startTrainerSession();
     const next = makeMelodyQuestion(scale, length, Math.random);
     setQ(next);
     setPicked([]);
@@ -249,6 +256,8 @@ function MelodyEar({ tuning, scheme, highOnTop, dim, hear }: ToolProps) {
       setScore((s) => ({ right: s.right + (all ? 1 : 0), asked: s.asked + 1, streak: all ? s.streak + 1 : 0 }));
     }
   };
+
+  useAutoAdvance(done && playing === null, ask);
 
   const rootPc = q ? mod(q.rootMidi, 12) : 0;
   const tones = useMemo(() => findScale(q?.scale ?? scale).tones, [q?.scale, scale]);

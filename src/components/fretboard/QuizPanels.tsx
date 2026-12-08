@@ -13,6 +13,7 @@ import type { Voice } from "./useVoice";
 const ANSWER_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "q", "w"];
 export const answerKeyIndex = (key: string) => ANSWER_KEYS.indexOf(key.toLowerCase());
 
+const FRETS = Array.from({ length: 23 }, (_, i) => i);
 const s1 = (ms: number) => (ms / 1000).toFixed(1);
 
 /** The prompt bar and the answer buttons. */
@@ -168,10 +169,39 @@ export function QuizSide({ quiz, voiceOn, onVoice, tuning, onReport, onConfirmRe
           [22, "Whole neck"],
         ].map(([n, label]) => (
           <label key={n} className="fb-playbar__check">
-            <input type="radio" name="quiz-frets" checked={quiz.maxFret === n} onChange={() => quiz.setMaxFret(n as number)} /> {label}
+            <input type="radio" name="quiz-frets" checked={quiz.minFret === 0 && quiz.maxFret === n} onChange={() => quiz.setFretRange(0, n as number)} /> {label}
           </label>
         ))}
       </div>
+      {(quiz.kind === "note" || quiz.kind === "findnote") && (
+        <>
+          <div className="fb-chip-row">
+            <label className="fb-playbar__field">
+              From fret
+              <select aria-label="From fret" value={quiz.minFret} onChange={(e) => quiz.setFretRange(parseInt(e.target.value), Math.max(parseInt(e.target.value), quiz.maxFret))}>
+                {FRETS.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>
+            <label className="fb-playbar__field">
+              To fret
+              <select aria-label="To fret" value={quiz.maxFret} onChange={(e) => quiz.setFretRange(Math.min(quiz.minFret, parseInt(e.target.value)), parseInt(e.target.value))}>
+                {FRETS.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="fb-chip-row" role="group" aria-label="Strings to be asked">
+            <span className="fb-settings__label">Strings</span>
+            {tuning.map((open, s) => {
+              const on = quiz.strings.includes(s);
+              return (
+                <button key={s} className={`fb-chip ${on ? "fb-chip--on" : ""}`} aria-label={`Ask on string ${tuning.length - s}`} aria-pressed={on} disabled={on && quiz.strings.length === 1} onClick={() => quiz.toggleString(s)}>
+                  {tuning.length - s} {plainName(open)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
       <label className="fb-playbar__check" title="Ask more about the notes, degrees and intervals your history says you find hard">
         <input type="checkbox" checked={quiz.focusWeak} onChange={(e) => quiz.setFocusWeak(e.target.checked)} /> Focus on my weak spots
       </label>

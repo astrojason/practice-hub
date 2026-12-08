@@ -1,3 +1,5 @@
+import { startTrainerSession } from "../../../lib/trainerSession";
+import { useOnPracticeEnd } from "../practiceClock";
 import { useEffect, useMemo, useState } from "react";
 import { ChordBox } from "../ChordBox";
 import { Neck, type NeckMark } from "../Neck";
@@ -25,6 +27,8 @@ export function Triads({ tuning, scheme, highOnTop, dim, hear }: ToolProps) {
   const name = plainName(root) + CHORDS[chordIdx].symbol;
   const current = shapes[Math.min(sel, shapes.length - 1)];
 
+  useOnPracticeEnd(stop);
+
   // Stop the sound when leaving the tool.
   useEffect(() => () => { if (engine.playing) engine.stop(); }, []);
 
@@ -49,6 +53,7 @@ export function Triads({ tuning, scheme, highOnTop, dim, hear }: ToolProps) {
 
   function playAll() {
     if (shapes.length === 0) return;
+    startTrainerSession();
     // Up the neck and back down, each shape rolled then struck together.
     const order = [...shapes.keys(), ...[...shapes.keys()].reverse().slice(1)];
     const events: SeqEvent[] = [];

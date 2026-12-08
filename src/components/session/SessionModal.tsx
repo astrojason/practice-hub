@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useLayoutEffect } from "react";
 import { ArrowTopRightOnSquareIcon, FolderOpenIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -184,7 +184,8 @@ interface Props {
 
 export function SessionModal({ title, subtitle, resources, onClose, onOpenFile, onGpView, onMediaOpen, children }: Props) {
   const closeForMedia = onMediaOpen ?? onClose;
-  useEffect(() => {
+  // A layout effect, so Escape works from the moment the dialog is on screen.
+  useLayoutEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }

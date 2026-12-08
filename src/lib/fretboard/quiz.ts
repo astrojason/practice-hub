@@ -52,6 +52,12 @@ export interface Question {
   targetPc?: number;
 }
 
+export interface NoteLimits {
+  minFret?: number;
+  /** Strings that may be asked about (0 = lowest); all of them when empty. */
+  strings?: number[];
+}
+
 /** A small seeded random generator (xorshift), so questions can be repeated in tests. */
 export class Rng {
   private s: number;
@@ -85,12 +91,15 @@ export function itemName(choice: string): string {
   return pc >= 0 ? KEYS[pc] : c;
 }
 
-export function makeQuestion(kind: QuizKind, rng: Rng, tun: number[], key: number, scaleIdx: number, maxFret: number): Question {
+export function makeQuestion(kind: QuizKind, rng: Rng, tun: number[], key: number, scaleIdx: number, maxFret: number, limits: NoteLimits = {}): Question {
+  // "Name the note" and "Find the note" can be held to some strings and a stretch of frets.
+  const minFret = Math.min(limits.minFret ?? 0, maxFret);
+  const strings = limits.strings?.length ? limits.strings : tun.map((_, i) => i);
   switch (kind) {
     case "note": {
       const n = tun.length;
-      const s = rng.below(n);
-      const f = rng.below(maxFret + 1);
+      const s = strings[rng.below(strings.length)];
+      const f = minFret + rng.below(maxFret - minFret + 1);
       const pc = mod(tun[s] + f, 12);
       return {
         kind,
@@ -148,7 +157,8 @@ export function makeQuestion(kind: QuizKind, rng: Rng, tun: number[], key: numbe
       return makeQuestion("note", rng, tun, key, scaleIdx, maxFret);
     }
     case "findnote": {
-      const pc = rng.below(12);
+      const reachable = [...new Set(strings.flatMap((s) => Array.from({ length: maxFret - minFret + 1 }, (_, i) => mod(tun[s] + minFret + i, 12))))].sort((a, b) => a - b);
+      const pc = reachable[rng.below(reachable.length)];
       return {
         kind,
         notes: [],

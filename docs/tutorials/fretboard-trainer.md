@@ -9,6 +9,14 @@ The Theory Training shows scales, arpeggios and chords on a guitar neck, plays t
 - **Light and dark.** In Settings > Appearance > Theme, pick Dark, Light or the same as the computer.
 - **Keyboard shortcuts.** Space: play / stop. Left and Right arrows: previous / next position or shape. F: focus mode. Esc: leave focus mode (or close a window). F1: this help.
 
+## Practice timer
+
+The bar at the bottom of every tab shows how long you've practised. **Start practice** begins it, and so does any Start or Play in the trainer. **End practice** (or stopping, or changing tab) stops it and opens the Open Session form.
+
+Choose a **Time limit** to have practice end by itself. While it counts down, quizzes, ear training and rhythm drills move to the next question a few seconds after each answer.
+
+For **Name the note** and **Find the note**, choose the strings and a fret range (say frets 5 to 8) in the Quiz panel.
+
 ## The neck
 
 Every note is a circle coloured by its scale degree; the root has a white ring.

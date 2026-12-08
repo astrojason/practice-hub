@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { ConfirmModal } from "../ConfirmModal";
+import { Toast } from "../Toast";
+import { PracticeBar } from "./PracticeBar";
+import { PracticeClockContext, formatDuration } from "./practiceClock";
 import { ErrorModal } from "../ErrorModal";
 import { QuizMain, QuizReport, QuizSide, WeakCard, answerKeyIndex } from "./QuizPanels";
 import { useQuiz } from "./useQuiz";
@@ -51,7 +54,7 @@ import {
 import { useProgression } from "../../lib/fretboard/useProgression";
 import type { Suggestions } from "../../lib/fretboard/suggestions";
 import { computeView, type Page } from "../../lib/fretboard/view";
-import { isTrainerSessionStarted, logTrainerActivity, setTrainerBusy, startTrainerSession, touchTrainer } from "../../lib/trainerSession";
+import { isTrainerSessionStarted, logTrainerActivity, setTrainerBusy, startTrainerSession, touchTrainer, useSaveRequests, useTrainerStarts } from "../../lib/trainerSession";
 import { byItem, stringPicks, summarize } from "../../lib/fretboard/history";
 
 const PAGES: { id: Page; label: string }[] = [
@@ -170,10 +173,36 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
     quiz.stop();
     onSaveSession();
   }
+  // The practice clock: any Start or Play begins it; anything that ends the session stops it.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [practiceSecs, setPracticeSecs] = useState(0);
+  const [limitMins, setLimitMins] = useState(0);
+  const [ends, setEnds] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const starts = useTrainerStarts();
+  const seenStart = useRef(starts);
+  useEffect(() => {
+    if (seenStart.current === starts) return;
+    seenStart.current = starts;
+    if (startedAt !== null) return;
+    setPracticeSecs(0);
+    setStartedAt(Date.now());
+  }, [starts, startedAt]);
+  const saves = useSaveRequests();
+  const seenSave = useRef(saves);
+  useEffect(() => {
+    if (seenSave.current === saves) return;
+    seenSave.current = saves;
+    if (startedAt === null) return;
+    setPracticeSecs(Math.floor((Date.now() - startedAt) / 1000));
+    setStartedAt(null);
+  }, [saves, startedAt]);
+  const autoAdvance = startedAt !== null && limitMins > 0;
+  const clockValue = useMemo(() => ({ autoAdvance, ends }), [autoAdvance, ends]);
   // Tell the session view when the trainer is busy on its own, or being used, so its timer knows.
   useEffect(() => {
-    setTrainerBusy(playing || quiz.running || speedRun !== null);
-  }, [playing, quiz.running, speedRun]);
+    setTrainerBusy(playing || quiz.running || speedRun !== null || autoAdvance);
+  }, [playing, quiz.running, speedRun, autoAdvance]);
   useEffect(() => {
     const touch = () => touchTrainer();
     window.addEventListener("pointerdown", touch, { capture: true });
@@ -186,13 +215,14 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
   }, []);
   const stopQuizRef = useRef(stopQuiz);
   stopQuizRef.current = stopQuiz;
-  // When answering out loud, the next question follows three seconds after each answer, until "stop" is heard.
+  // When answering out loud, or under a time limit, the next question follows three seconds after each answer.
   useEffect(() => {
-    if (!(settings.voice && page === "quiz" && quiz.running && quiz.kind === "note" && quiz.picked !== null)) return;
+    const byVoice = settings.voice && quiz.kind === "note";
+    if (!((byVoice || autoAdvance) && page === "quiz" && quiz.running && quiz.picked !== null)) return;
     const id = window.setTimeout(() => quiz.next(), 3000);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.voice, page, quiz.running, quiz.picked, quiz.question]);
+  }, [settings.voice, autoAdvance, page, quiz.running, quiz.picked, quiz.question]);
   const scaleLike = page === "scales" || page === "progressions" || page === "practice" || page === "speed";
 
   const scalePos = useMemo(() => scalePositions(tuning, key, scale.tones), [tuning, key, scale]);
@@ -263,8 +293,8 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
     return { notes: quizQ.notes, text: pre };
   }, [page, quizQ, quiz.running, quiz.picked, quizByEar]);
   const quizFind = useMemo(
-    () => (page === "quiz" && quizQ?.kind === "findnote" && quiz.running && quizQ.targetPc !== undefined ? { maxFret: quiz.maxFret, targetPc: quizQ.targetPc, pick: quiz.pickSpot } : undefined),
-    [page, quizQ, quiz.running, quiz.maxFret, quiz.pickSpot],
+    () => (page === "quiz" && quizQ?.kind === "findnote" && quiz.running && quizQ.targetPc !== undefined ? { minFret: quiz.minFret, maxFret: quiz.maxFret, strings: quiz.strings, targetPc: quizQ.targetPc, pick: quiz.pickSpot } : undefined),
+    [page, quizQ, quiz.running, quiz.minFret, quiz.maxFret, quiz.strings, quiz.pickSpot],
   );
   const weakMarks = settings.showWeak && page !== "quiz" && quiz.history.length > 0 ? quiz.weak : null;
 
@@ -661,6 +691,31 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
   }, [running]);
   useEffect(() => () => finishSpeedRef.current(false, false), []);
 
+  // End the practice (the End button, or the time limit): stop everything and open the save form.
+  function endPractice(timeUp: boolean) {
+    if (startedAt === null) return;
+    const secs = timeUp ? limitMins * 60 : Math.floor((Date.now() - startedAt) / 1000);
+    setPracticeSecs(secs);
+    setStartedAt(null);
+    setEnds((n) => n + 1);
+    if (speedRunRef.current) finishSpeed(false, false);
+    stopPlayback();
+    if (quiz.running) stopQuiz();
+    else onSaveSession();
+    if (timeUp) setToast(`Time's up: you practised for ${formatDuration(secs)}.`);
+  }
+  const endPracticeRef = useRef(endPractice);
+  endPracticeRef.current = endPractice;
+  useEffect(() => {
+    if (startedAt === null) return;
+    const id = window.setInterval(() => {
+      const secs = Math.floor((Date.now() - startedAt) / 1000);
+      if (limitMins > 0 && secs >= limitMins * 60) endPracticeRef.current(true);
+      else setPracticeSecs(secs);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [startedAt, limitMins]);
+
   // Click a step: show it and play it once.
   function previewStep(i: number) {
     const st = plan.steps[i];
@@ -896,6 +951,7 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
   );
 
   return (
+    <PracticeClockContext.Provider value={clockValue}>
     <div className="fretboard-view" data-testid="fretboard-view" data-theme={theme} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
       {notice && (
         <p className="fb-notice" role="status">
@@ -1360,6 +1416,9 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
       </div>
       )}
 
+      <PracticeBar running={startedAt !== null} secs={practiceSecs} limit={limitMins} onLimit={setLimitMins} onStart={startTrainerSession} onEnd={() => endPractice(false)} />
+      {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
+
       {page !== "tools" && page !== "rhythm" && <PlayBar
         page={page}
         settings={settings}
@@ -1400,5 +1459,6 @@ export function FretboardView({ onBack, onHelp, onSaveSession, suggested }: Prop
       {prog.error && <ErrorModal error={prog.error} onDismiss={prog.clearError} />}
       {error && <ErrorModal error={error} onDismiss={() => setError(null)} />}
     </div>
+    </PracticeClockContext.Provider>
   );
 }

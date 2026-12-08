@@ -57,7 +57,7 @@ export interface ViewInput {
   /** The quiz question's notes, with the text to show in each (empty until revealed). */
   quizNotes?: { notes: FretNote[]; text: string[] };
   /** "Find the note": the neck is clickable, and after the answer the right spots are shown. */
-  quizFind?: { maxFret: number; targetPc: number; pick: FretNote | null };
+  quizFind?: { minFret: number; maxFret: number; strings: number[]; targetPc: number; pick: FretNote | null };
   /** The quiz history's weak spots, to mark on the neck. */
   weak?: Weakness | null;
 }
@@ -91,7 +91,8 @@ export function computeView(i: ViewInput): ViewModel {
     const f = i.quizFind;
     const marks: NeckMark[] = [];
     i.tuning.forEach((open, s) => {
-      for (let fret = 0; fret <= f.maxFret; fret++) {
+      if (!f.strings.includes(s)) return;
+      for (let fret = f.minFret; fret <= f.maxFret; fret++) {
         const midi = open + fret;
         const isTarget = midi % 12 === f.targetPc;
         const isPick = f.pick !== null && f.pick[0] === s && f.pick[1] === fret;

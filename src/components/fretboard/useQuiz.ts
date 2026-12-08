@@ -21,7 +21,13 @@ interface Options {
 /** Everything a running quiz needs: the question, answers, timing, history and weak spots. */
 export function useQuiz({ tuning, key, scaleIdx, pace, scaleName, keyName, onError, onHighlight, onSound }: Options) {
   const [kind, setKindState] = useState<QuizKind>("note");
-  const [maxFret, setMaxFretState] = useState(22);
+  const [{ minFret, maxFret }, setFrets] = useState({ minFret: 0, maxFret: 22 });
+  const [offStrings, setOffStrings] = useState<number[]>([]);
+  const strings = useMemo(() => {
+    const all = tuning.map((_, i) => i);
+    const on = all.filter((s) => !offStrings.includes(s));
+    return on.length ? on : all;
+  }, [tuning, offStrings]);
   const [focusWeak, setFocusWeak] = useState(false);
   const [running, setRunning] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -108,18 +114,18 @@ export function useQuiz({ tuning, key, scaleIdx, pace, scaleName, keyName, onErr
   );
 
   const next = useCallback(
-    (k: QuizKind = kind, mf: number = maxFret, run: boolean = running) => {
+    (k: QuizKind = kind, mf: number = maxFret, run: boolean = running, limits = { minFret, strings }) => {
       if (!run) {
         setQuestion(null);
         setPicked(null);
         return;
       }
-      let q = makeQuestion(k, rng.current, tuning, key, scaleIdx, mf);
+      let q = makeQuestion(k, rng.current, tuning, key, scaleIdx, mf, limits);
       if (focusWeak) {
         // Try a few questions and keep the one about what you find hardest (with a little chance mixed in).
         let bestW = questionWeight(q) + rng.current.below(100) * 0.002;
         for (let i = 0; i < 7; i++) {
-          const c = makeQuestion(k, rng.current, tuning, key, scaleIdx, mf);
+          const c = makeQuestion(k, rng.current, tuning, key, scaleIdx, mf, limits);
           const w = questionWeight(c) + rng.current.below(100) * 0.002;
           if (w > bestW) {
             bestW = w;
@@ -134,7 +140,7 @@ export function useQuiz({ tuning, key, scaleIdx, pace, scaleName, keyName, onErr
       setNow(Date.now());
       if (QUIZ_KINDS[kindIndex(k)].byEar) hear(q, false);
     },
-    [kind, maxFret, running, tuning, key, scaleIdx, focusWeak, questionWeight, hear],
+    [kind, minFret, maxFret, strings, running, tuning, key, scaleIdx, focusWeak, questionWeight, hear],
   );
 
   const start = useCallback(
@@ -215,12 +221,23 @@ export function useQuiz({ tuning, key, scaleIdx, pace, scaleName, keyName, onErr
     [next, maxFret, running],
   );
 
-  const setMaxFret = useCallback(
-    (mf: number) => {
-      setMaxFretState(mf);
-      next(kind, mf, running);
+  const setFretRange = useCallback(
+    (from: number, to: number) => {
+      setFrets({ minFret: from, maxFret: to });
+      next(kind, to, running, { minFret: from, strings });
     },
-    [next, kind, running],
+    [next, kind, running, strings],
+  );
+
+  /** Switch a string on or off for the note questions; the last one stays on. */
+  const toggleString = useCallback(
+    (s: number) => {
+      const on = strings.includes(s) ? strings.filter((x) => x !== s) : [...strings, s].sort((a, b) => a - b);
+      if (!on.length) return;
+      setOffStrings(tuning.map((_, i) => i).filter((i) => !on.includes(i)));
+      next(kind, maxFret, running, { minFret, strings: on });
+    },
+    [strings, tuning, next, kind, maxFret, minFret, running],
   );
 
   const resetScore = useCallback(() => {
@@ -246,7 +263,7 @@ export function useQuiz({ tuning, key, scaleIdx, pace, scaleName, keyName, onErr
       if (!question || question.kind !== "findnote" || picked !== null) return;
       answer((tuning[s] + f) % 12, null, [s, f]);
     },
-    kind, setKind, maxFret, setMaxFret, focusWeak, setFocusWeak, running, question, picked, score, total, streak, best,
+    kind, setKind, minFret, maxFret, setFretRange, strings, toggleString, focusWeak, setFocusWeak, running, question, picked, score, total, streak, best,
     session, lastSession, history, weak, secs: running ? (picked !== null ? (session[session.length - 1]?.ms ?? 0) / 1000 : (now - shownAt) / 1000) : 0,
     start, stop, answer, next: () => next(), hear: () => question && hear(question, picked !== null), resetScore, clear,
     bestEver: bestStreak(history),
