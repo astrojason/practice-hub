@@ -190,6 +190,68 @@ test("loop sequence wraps back to the first region instead of stopping", async (
   await expect(page.locator(".error-modal")).toHaveCount(0);
 });
 
+async function checkBothAndLoop(page: import("@playwright/test").Page) {
+  const verseCheckbox = page.locator(".mp-region-item", { hasText: "Verse" }).locator('input[type="checkbox"]');
+  const chorusCheckbox = page.locator(".mp-region-item", { hasText: "Chorus" }).locator('input[type="checkbox"]');
+  await verseCheckbox.check();
+  await chorusCheckbox.check();
+  await page.locator('[data-play-mode="sequence"]').click();
+  await page.locator("#sequenceLoopToggle").check();
+}
+
+test("a sequence can start at one region and start its repeats at another", async ({ page }) => {
+  await openPlayerAndBuildTwoRegions(page);
+  await checkBothAndLoop(page);
+  // First lap starts at Chorus; repeats start at Verse.
+  await page.locator("#sequenceStartRegion").selectOption({ label: "Chorus" });
+  await page.locator("#sequenceRepeatRegion").selectOption({ label: "Verse" });
+  await page.locator("#playSequenceBtn").click();
+  await page.locator('button[title="Pause"]').click();
+  await expect(page.locator("#sequenceStatus")).toContainText("2/2");
+  await expect(page.locator("#speedIndicator")).toHaveText("150%");
+  const skipForward = page.locator('button[title="Skip forward 5%"]');
+  for (let i = 0; i < 12; i++) {
+    await skipForward.click();
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator("#sequenceStatus")).toContainText("1/2");
+  await expect(page.locator("#speedIndicator")).toHaveText("75%");
+  await expect(page.locator(".error-modal")).toHaveCount(0);
+});
+
+test("repeats can start later than the first lap", async ({ page }) => {
+  await openPlayerAndBuildTwoRegions(page);
+  await checkBothAndLoop(page);
+  await page.locator("#sequenceRepeatRegion").selectOption({ label: "Chorus" });
+  await page.locator("#playSequenceBtn").click();
+  await page.locator('button[title="Pause"]').click();
+  await expect(page.locator("#sequenceStatus")).toContainText("1/2");
+  const skipForward = page.locator('button[title="Skip forward 5%"]');
+  const timeLabel = page.locator(".media-player__time");
+  for (let i = 0; i < 9; i++) {
+    const before = await timeLabel.textContent();
+    await skipForward.click();
+    await expect(timeLabel).not.toHaveText(before ?? "");
+  }
+  await expect(page.locator("#sequenceStatus")).toContainText("2/2");
+  for (let i = 0; i < 12; i++) {
+    await skipForward.click();
+    await page.waitForTimeout(80);
+  }
+  // Wrapped to Chorus, not Verse.
+  await expect(page.locator("#sequenceStatus")).toContainText("2/2");
+  await expect(page.locator("#speedIndicator")).toHaveText("150%");
+});
+
+test("the start and repeat regions are saved with the sequence", async ({ page }) => {
+  await openPlayerAndBuildTwoRegions(page);
+  await checkBothAndLoop(page);
+  await page.locator("#sequenceStartRegion").selectOption({ label: "Chorus" });
+  await page.locator("#sequenceRepeatRegion").selectOption({ label: "Verse" });
+  const saved = await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem("practicePlayerPresets") ?? "{}")).some((p) => (p as { sequenceStartId?: string }).sequenceStartId));
+  expect(saved).toBeTruthy();
+});
+
 test("region name and start/end inputs follow the current region during sequence playback, and Update Region edits it", async ({ page }) => {
   await openPlayerAndBuildTwoRegions(page);
 

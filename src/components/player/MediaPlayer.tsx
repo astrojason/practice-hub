@@ -72,6 +72,9 @@ interface Preset {
   markers: WaveMarker[];
   sequenceRegionIds?: string[];
   sequenceLoop?: boolean;
+  /** Region the first lap starts at, and the region later laps start at (blank = the first checked region). */
+  sequenceStartId?: string;
+  sequenceRepeatStartId?: string;
   loopMaxTimes?: number | null;
   sequenceLoopMaxTimes?: number | null;
   /** Minutes of looping after which the single loop / loop sequence stops (blank = no limit). */
@@ -212,6 +215,10 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
   const [sequenceLoopMaxTimes, setSequenceLoopMaxTimesLocal] = useState<number | null>(null);
   const sequenceLoopMaxTimesRef = useRef<number | null>(null);
   const sequenceLapRef = useRef(1);
+  const [sequenceStartId, setSequenceStartIdLocal] = useState("");
+  const sequenceStartIdRef = useRef("");
+  const [sequenceRepeatStartId, setSequenceRepeatStartIdLocal] = useState("");
+  const sequenceRepeatStartIdRef = useRef("");
   const [loopMaxMinutes, setLoopMaxMinutesLocal] = useState<number | null>(null);
   const loopMaxMinutesRef = useRef<number | null>(null);
   const videoLoopElapsedRef = useRef(0);
@@ -448,6 +455,8 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
       markers: markerState.markersRef.current,
       sequenceRegionIds: regionState.selectedIdsRef.current,
       sequenceLoop: sequenceLoopRef.current,
+      sequenceStartId: sequenceStartIdRef.current,
+      sequenceRepeatStartId: sequenceRepeatStartIdRef.current,
       loopMaxTimes: loopMaxTimesRef.current,
       sequenceLoopMaxTimes: sequenceLoopMaxTimesRef.current,
       loopMaxMinutes: loopMaxMinutesRef.current,
@@ -510,6 +519,10 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
       setRegionBpmInput("");
       setSequenceLoopLocal(false);
       sequenceLoopRef.current = false;
+      setSequenceStartIdLocal("");
+      sequenceStartIdRef.current = "";
+      setSequenceRepeatStartIdLocal("");
+      sequenceRepeatStartIdRef.current = "";
       setLoopMaxTimesLocal(null);
       loopMaxTimesRef.current = null;
       audioActions.setLoopMaxTimes(null);
@@ -577,6 +590,10 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
     const seqLoop = Boolean(preset.sequenceLoop);
     setSequenceLoopLocal(seqLoop);
     sequenceLoopRef.current = seqLoop;
+    setSequenceStartIdLocal(preset.sequenceStartId ?? "");
+    sequenceStartIdRef.current = preset.sequenceStartId ?? "";
+    setSequenceRepeatStartIdLocal(preset.sequenceRepeatStartId ?? "");
+    sequenceRepeatStartIdRef.current = preset.sequenceRepeatStartId ?? "";
     const maxTimes = preset.loopMaxTimes ?? null;
     setLoopMaxTimesLocal(maxTimes);
     loopMaxTimesRef.current = maxTimes;
@@ -1561,12 +1578,13 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
     }
     const order = [...selected].sort((a, b) => a.start - b.start);
     sequenceOrderRef.current = order;
-    setSequenceIndex(0);
+    const startAt = Math.max(0, order.findIndex(r => r.id === sequenceStartIdRef.current));
+    setSequenceIndex(startAt);
     sequenceLapRef.current = 1;
     sequenceStartMsRef.current = performance.now();
     setSequenceActive(true);
     // A count-in step starts playback itself once the count finishes.
-    if (!applySequenceStep(order[0])) {
+    if (!applySequenceStep(order[startAt])) {
       if (isVideo) videoRef.current?.play().catch(() => {}); /* non-critical: autoplay policy rejection, no data loss */
       else audioActions.play();
     }
@@ -1601,8 +1619,9 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
       return !applySequenceStep(order[nextIndex]);
     } else if (sequenceLoopRef.current && (sequenceLoopMaxTimesRef.current === null || sequenceLapRef.current < sequenceLoopMaxTimesRef.current) && timeLeft) {
       sequenceLapRef.current++;
-      setSequenceIndex(0);
-      const countingIn = applySequenceStep(order[0]);
+      const repeatAt = Math.max(0, order.findIndex(r => r.id === sequenceRepeatStartIdRef.current));
+      setSequenceIndex(repeatAt);
+      const countingIn = applySequenceStep(order[repeatAt]);
       // A region reaching the very end of a video leaves it ended/paused.
       if (isVideo && videoRef.current?.paused) videoRef.current.play().catch(() => {}); /* non-critical: autoplay policy rejection, no data loss */
       return !countingIn;
@@ -2419,6 +2438,37 @@ export function MediaPlayer({ filePath, itemName, onClose, timerElapsed, parentT
                     />
                     of parent total
                   </label>
+                  {(["Start at", "Repeats start at"] as const).map(label => {
+                    const repeat = label !== "Start at";
+                    const id = repeat ? "sequenceRepeatRegion" : "sequenceStartRegion";
+                    const chosen = repeat ? sequenceRepeatStartId : sequenceStartId;
+                    const checked = [...regionState.regions].filter(r => regionState.selectedIds.includes(r.id)).sort((a, b) => a.start - b.start);
+                    return (
+                      <label key={id} className="media-player__checkbox-label" title={repeat ? "The region each repeat of a looped sequence starts at" : "The region the first lap starts at"}>
+                        {label}
+                        <select
+                          id={id}
+                          value={checked.some(r => r.id === chosen) ? chosen : ""}
+                          disabled={sequenceActive || checked.length < 2}
+                          onChange={e => {
+                            if (repeat) {
+                              setSequenceRepeatStartIdLocal(e.target.value);
+                              sequenceRepeatStartIdRef.current = e.target.value;
+                            } else {
+                              setSequenceStartIdLocal(e.target.value);
+                              sequenceStartIdRef.current = e.target.value;
+                            }
+                            schedulePresetSave();
+                          }}
+                        >
+                          <option value="">First</option>
+                          {checked.map(r => (
+                            <option key={r.id} value={r.id}>{r.name || `${r.start.toFixed(1)}s`}</option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
                   {sequenceActive && (
                     <span id="sequenceStatus" className="mp-marker-count">
                       Playing {sequenceIndex + 1}/{sequenceOrderRef.current.length}
